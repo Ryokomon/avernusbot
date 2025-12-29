@@ -14,7 +14,7 @@ const WELCOME_IMAGE_CONFIGS = [
     fontSize: 60,
     fontColor: '#ff9600',
     textX: 72,
-    textY: 918,
+    textY: 920,
   },
   {
     // TODO: Replace these placeholders with your own image + font.
@@ -98,4 +98,5 @@ export async function createWelcomeImage(member) {
   ctx.fillText(displayName, config.textX, config.textY);
 
   return canvas.toBuffer('image/png');
+
 }
