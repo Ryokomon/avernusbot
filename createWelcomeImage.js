@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
@@ -5,21 +6,56 @@ import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Register your font (Cinzel-Bold.ttf) and give it an internal name
-GlobalFonts.registerFromPath(
-  path.join(__dirname, 'assets', 'Cinzel-Bold.ttf'),
-  'AvernusCinzel'
-);
+const WELCOME_IMAGE_CONFIGS = [
+  {
+    backgroundFile: 'avernus-welcome-image.png',
+    fontFile: 'Cinzel-Bold.ttf',
+    fontFamily: 'AvernusCinzel',
+    fontSize: 60,
+    fontColor: '#ff9600',
+    textX: 72,
+    textY: 920,
+  },
+  {
+    // TODO: Replace these placeholders with your own image + font.
+    backgroundFile: 'welcome-image-2.png',
+    fontFile: 'REPLACE_WITH_FONT_FILE.ttf',
+    fontFamily: 'ReplaceWithFontFamilyTwo',
+    fontSize: 58,
+    fontColor: '#ffffff',
+    textX: 84,
+    textY: 910,
+  },
+  {
+    // TODO: Replace these placeholders with your own image + font.
+    backgroundFile: 'welcome-image-3.png',
+    fontFile: 'REPLACE_WITH_FONT_FILE.ttf',
+    fontFamily: 'ReplaceWithFontFamilyThree',
+    fontSize: 64,
+    fontColor: '#f9b233',
+    textX: 90,
+    textY: 900,
+  },
+];
 
-const BG_PATH = path.join(__dirname, 'assets', 'avernus-welcome-image.png');
-
-let cachedBg = null;
-
-async function getBackground() {
-  if (!cachedBg) {
-    cachedBg = await loadImage(BG_PATH);
+const registeredFonts = new Set();
+for (const config of WELCOME_IMAGE_CONFIGS) {
+  if (!registeredFonts.has(config.fontFamily)) {
+    const fontPath = path.join(__dirname, 'assets', config.fontFile);
+    if (fs.existsSync(fontPath)) {
+      GlobalFonts.registerFromPath(fontPath, config.fontFamily);
+      registeredFonts.add(config.fontFamily);
+    }
   }
-  return cachedBg;
+}
+
+const backgroundCache = new Map();
+
+async function getBackground(backgroundPath) {
+  if (!backgroundCache.has(backgroundPath)) {
+    backgroundCache.set(backgroundPath, await loadImage(backgroundPath));
+  }
+  return backgroundCache.get(backgroundPath);
 }
 
 /**
@@ -27,7 +63,12 @@ async function getBackground() {
  * @returns {Promise<Buffer>}
  */
 export async function createWelcomeImage(member) {
-  const bg = await getBackground();
+  const config =
+    WELCOME_IMAGE_CONFIGS[
+      Math.floor(Math.random() * WELCOME_IMAGE_CONFIGS.length)
+    ];
+  const backgroundPath = path.join(__dirname, 'assets', config.backgroundFile);
+  const bg = await getBackground(backgroundPath);
   const width = bg.width;
   const height = bg.height;
 
@@ -41,16 +82,12 @@ export async function createWelcomeImage(member) {
   const displayName = member.displayName || member.user.username;
 
   // Adjust this to taste
-  const FONT_SIZE = 60;
-  const FONT_COLOR = '#ff9600';
-
-  ctx.font = `${FONT_SIZE}px "AvernusCinzel"`;
-  ctx.fillStyle = FONT_COLOR;
+  const fontFamily = registeredFonts.has(config.fontFamily)
+    ? config.fontFamily
+    : 'sans-serif';
+  ctx.font = `${config.fontSize}px "${fontFamily}"`;
+  ctx.fillStyle = config.fontColor;
   ctx.textBaseline = 'middle';
-
-  // Left-aligned placement (you measured these)
-  const TEXT_X = 72;
-  const TEXT_Y = 918;
 
   // Slight shadow for readability
   ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
@@ -58,7 +95,8 @@ export async function createWelcomeImage(member) {
   ctx.shadowOffsetX = 2;
   ctx.shadowOffsetY = 2;
 
-  ctx.fillText(displayName, TEXT_X, TEXT_Y);
+  ctx.fillText(displayName, config.textX, config.textY);
 
   return canvas.toBuffer('image/png');
+
 }
